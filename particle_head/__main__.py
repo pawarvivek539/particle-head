@@ -64,7 +64,7 @@ def caption(text, size):
     W, H = size; fs = int(min(W * .055, H * .06)); im = Image.new("RGBA", size); d = ImageDraw.Draw(im)
     f = ImageFont.truetype(font_path(), fs)
     while d.textlength(text, f) > W * .86 and fs > 12: fs -= 2; f = ImageFont.truetype(font_path(), fs)
-    y = int(H * (.14 if H > W else .90))                    # clear of the Reels buttons and title bar
+    y = int(H * (.74 if H > W else .90))                    # clear of the Reels buttons and title bar
     d.text((W / 2, y), text, (255, 255, 255, 255), f, anchor="mm", stroke_width=max(2, fs // 14), stroke_fill=(0, 0, 0, 190))
     a = np.array(im).astype("f4"); a[..., :3] *= a[..., 3:] / 255
     return a.astype("u1")

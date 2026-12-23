@@ -5,7 +5,16 @@ here="$(cd "$(dirname "$0")" && pwd)"; py="$here/.venv/bin/python"
 if [ "$(uname -s)-$(uname -m)" = "Darwin-x86_64" ]; then
   echo "Sorry, Intel Macs are not supported: MediaPipe has no build for them."; exit 1
 fi
-if [ ! -f "$here/.venv/.ready" ] || [ "$here/requirements.txt" -nt "$here/.venv/.ready" ]; then
+stale() { [ ! -f "$here/.venv/.ready" ] || [ "$here/requirements.txt" -nt "$here/.venv/.ready" ]; }
+if stale; then
+  # one setup at a time, even with several terminals open
+  lock="$here/.setup.lock"; told=""
+  until mkdir "$lock" 2>/dev/null; do
+    [ -n "$told" ] || echo "Another setup is running. Waiting... (if not, delete $lock)"; told=1; sleep 2
+  done
+  trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+fi
+if stale; then
   echo "First run: setting up (a few minutes, only once)..."
   if command -v uv >/dev/null 2>&1; then
     uv venv -q --clear --python 3.12 "$here/.venv"
@@ -25,6 +34,7 @@ if [ ! -f "$here/.venv/.ready" ] || [ "$here/requirements.txt" -nt "$here/.venv/
   fi
   touch "$here/.venv/.ready"
 fi
+if [ -n "${lock:-}" ]; then rmdir "$lock"; trap - EXIT; fi
 if [ $# -eq 0 ]; then echo "Usage: ./run.sh my_video.mp4     (add --preview for a quick look, --help for options)"; exit 1; fi
 export PYTHONPATH="$here"
 exec "$py" -m particle_head "$@" 2> >(grep -v -E '^(INFO|WARNING|[IWE][0-9]{4}) ?|^$' >&2)

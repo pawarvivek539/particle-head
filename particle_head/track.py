@@ -87,7 +87,7 @@ def track(info, fps, start, length, progress):
         base_options=opt("selfie_segmenter.tflite"), running_mode=mode, output_confidence_masks=True))
 
     F, R, H, HOK, FOK, M = [], [], [], [], [], []
-    total = int((length or info.duration - start) * fps)
+    total = round((length or info.duration - start) * fps + 0.5)
     p = reader(info, size, fps, start, length)
     n = size[0] * size[1] * 3
     import cv2
@@ -168,8 +168,19 @@ def analyse(raw, info, fps, canonical):
     if lost.any(): openness = openness * np.where(lost, 0, 1)
     openness = one_euro(openness[:, None], fps, 4.0, 1.5)[:, 0]
 
+    matte = raw["matte"]
+    if seen.any():                                     # the person mask often misses fingers: add them back
+        import cv2
+        matte = matte.copy(); hh = max(8, round(MATTE * info.h / info.w)); q = MATTE / info.w
+        for i in np.flatnonzero(present > .3):
+            m = np.zeros((hh, MATTE), "u1"); p = np.round(hand[i, :, :2] * q * 16).astype(int)
+            th = max(2, round(np.linalg.norm(hand[i, 5, :2] - hand[i, 17, :2]) * q * .25))
+            for c in ([1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]):
+                cv2.polylines(m, [p[c]], False, 255, th, cv2.LINE_AA, 4)
+            cv2.fillPoly(m, [p[[0, 1, 5, 9, 13, 17]]], 255, cv2.LINE_AA, 4)
+            matte[i] = np.maximum(matte[i], cv2.resize(m, (MATTE, MATTE), interpolation=cv2.INTER_AREA))
     centre = one_euro(face[:, [10, 152, 234, 454], :2].mean(1), fps, 1.0, 0.002)
     height = one_euro(np.linalg.norm(face[:, 10] - face[:, 152], axis=1)[:, None], fps, 0.6, 0.0)[:, 0]
     return dict(n=n, R=R, shape=shape, expr=expr, hand=hand, present=present, open=openness.clip(0, 1),
-                vel=vel, centre=centre, face_h=height, matte=raw["matte"], yaw=yaw, pitch=pitch,
+                vel=vel, centre=centre, face_h=height, matte=matte, yaw=yaw, pitch=pitch,
                 has_hand=bool(seen.any()), fok=fok, hok=hok)

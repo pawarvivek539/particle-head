@@ -6,3 +6,4 @@ inbox/*
 !inbox/.gitkeep
 __pycache__/
 .DS_Store
+.setup.lock/
